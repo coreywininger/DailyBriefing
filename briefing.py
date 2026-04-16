@@ -402,15 +402,15 @@ def render_html(weather, calendar, tasks, emails, now):
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Morning Briefing</title>
 </head>
-<body style="margin:0; padding:0; background-color:#1a1a2e; font-family:'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color:#e0e0e0;">
+<body bgcolor="#1a1a2e" style="margin:0; padding:0; background-color:#1a1a2e; font-family:'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color:#e0e0e0;">
 
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#1a1a2e; padding:20px 0;">
-<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#1a1a2e" style="background-color:#1a1a2e; padding:20px 0;">
+<tr><td align="center" bgcolor="#1a1a2e" style="background-color:#1a1a2e;">
 
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px; width:100%;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" bgcolor="#1a1a2e" style="max-width:600px; width:100%; background-color:#1a1a2e;">
 
   <!-- Header -->
-  <tr><td style="padding:24px 24px 16px 24px; text-align:center;">
+  <tr><td bgcolor="#1a1a2e" style="padding:24px 24px 16px 24px; text-align:center; background-color:#1a1a2e;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
       <tr>
         <td style="font-size:28px; font-weight:700; color:#ffffff; letter-spacing:0.5px;">
@@ -426,14 +426,14 @@ def render_html(weather, calendar, tasks, emails, now):
   </td></tr>
 
   <!-- Divider -->
-  <tr><td style="padding:0 24px;">
-    <div style="height:1px; background:linear-gradient(to right, transparent, #3a3a5c, transparent);"></div>
+  <tr><td bgcolor="#1a1a2e" style="padding:0 24px; background-color:#1a1a2e;">
+    <div style="height:1px; background-color:#3a3a5c;"></div>
   </td></tr>
 
   <!-- ============ WEATHER CARD ============ -->
-  <tr><td style="padding:16px 24px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#16213e; border-radius:12px; border:1px solid #2a2a4a;">
-      <tr><td style="padding:20px;">
+  <tr><td bgcolor="#1a1a2e" style="padding:16px 24px; background-color:#1a1a2e;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#16213e" style="background-color:#16213e; border-radius:12px; border:1px solid #2a2a4a;">
+      <tr><td bgcolor="#16213e" style="padding:20px; background-color:#16213e;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           <tr>
             <td style="font-size:16px; font-weight:700; color:#4fc3f7; padding-bottom:12px;">
@@ -460,9 +460,9 @@ def render_html(weather, calendar, tasks, emails, now):
   </td></tr>
 
   <!-- ============ CALENDAR CARD ============ -->
-  <tr><td style="padding:8px 24px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#16213e; border-radius:12px; border:1px solid #2a2a4a;">
-      <tr><td style="padding:20px;">
+  <tr><td bgcolor="#1a1a2e" style="padding:8px 24px; background-color:#1a1a2e;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#16213e" style="background-color:#16213e; border-radius:12px; border:1px solid #2a2a4a;">
+      <tr><td bgcolor="#16213e" style="padding:20px; background-color:#16213e;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           <tr>
             <td style="font-size:16px; font-weight:700; color:#81c784; padding-bottom:12px;">
@@ -476,9 +476,9 @@ def render_html(weather, calendar, tasks, emails, now):
   </td></tr>
 
   <!-- ============ TASKS CARD ============ -->
-  <tr><td style="padding:8px 24px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#16213e; border-radius:12px; border:1px solid #2a2a4a;">
-      <tr><td style="padding:20px;">
+  <tr><td bgcolor="#1a1a2e" style="padding:8px 24px; background-color:#1a1a2e;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#16213e" style="background-color:#16213e; border-radius:12px; border:1px solid #2a2a4a;">
+      <tr><td bgcolor="#16213e" style="padding:20px; background-color:#16213e;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           <tr>
             <td style="font-size:16px; font-weight:700; color:#ffb74d; padding-bottom:12px;">
@@ -495,9 +495,9 @@ def render_html(weather, calendar, tasks, emails, now):
   </td></tr>
 
   <!-- ============ EMAIL HIGHLIGHTS CARD ============ -->
-  <tr><td style="padding:8px 24px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#16213e; border-radius:12px; border:1px solid #2a2a4a;">
-      <tr><td style="padding:20px;">
+  <tr><td bgcolor="#1a1a2e" style="padding:8px 24px; background-color:#1a1a2e;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#16213e" style="background-color:#16213e; border-radius:12px; border:1px solid #2a2a4a;">
+      <tr><td bgcolor="#16213e" style="padding:20px; background-color:#16213e;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           <tr>
             <td style="font-size:16px; font-weight:700; color:#ce93d8; padding-bottom:12px;">
@@ -511,10 +511,10 @@ def render_html(weather, calendar, tasks, emails, now):
   </td></tr>
 
   <!-- Footer -->
-  <tr><td style="padding:20px 24px 8px 24px;">
-    <div style="height:1px; background:linear-gradient(to right, transparent, #3a3a5c, transparent);"></div>
+  <tr><td bgcolor="#1a1a2e" style="padding:20px 24px 8px 24px; background-color:#1a1a2e;">
+    <div style="height:1px; background-color:#3a3a5c;"></div>
   </td></tr>
-  <tr><td style="padding:8px 24px 24px 24px; text-align:center;">
+  <tr><td bgcolor="#1a1a2e" style="padding:8px 24px 24px 24px; text-align:center; background-color:#1a1a2e;">
     <div style="font-size:12px; color:#5a5a7a;">
       Generated by DailyBriefing &nbsp;&bull;&nbsp; GitHub Actions &nbsp;&bull;&nbsp; <span style="color:#8a8aad;">Have a great day, Corey.</span>
     </div>
