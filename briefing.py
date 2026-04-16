@@ -5,7 +5,9 @@ import base64
 import datetime
 import os
 import re
+from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from html import escape as esc
 
 import pytz
 import requests
@@ -50,15 +52,36 @@ def today_eastern():
     return datetime.datetime.now(EASTERN).date()
 
 
+def weather_emoji(condition_id):
+    if condition_id < 300:
+        return "⛈️"
+    elif condition_id < 400:
+        return "🌦️"
+    elif condition_id < 600:
+        return "🌧️"
+    elif condition_id < 700:
+        return "🌨️"
+    elif condition_id < 800:
+        return "🌫️"
+    elif condition_id == 800:
+        return "☀️"
+    elif condition_id == 801:
+        return "🌤️"
+    elif condition_id <= 803:
+        return "⛅"
+    else:
+        return "☁️"
+
+
 # ── Section 1: Weather ────────────────────────────────────────────────────────
 def fetch_weather():
-    base = "https://api.openweathermap.org/data/2.5"
+    """Returns structured weather data as a dict."""
+    base   = "https://api.openweathermap.org/data/2.5"
     params = {"q": "Bedford,IN,US", "units": "imperial", "appid": WEATHER_API_KEY}
 
-    current = requests.get(f"{base}/weather", params=params, timeout=10).json()
-    forecast = requests.get(f"{base}/forecast", params=params, timeout=10).json()
+    current  = requests.get(f"{base}/weather",   params=params, timeout=10).json()
+    forecast = requests.get(f"{base}/forecast",  params=params, timeout=10).json()
 
-    # Today's high/low from 3-hour forecast buckets
     today = today_eastern()
     today_temps = [
         entry["main"]["temp"]
@@ -68,29 +91,26 @@ def fetch_weather():
     high = max(today_temps) if today_temps else current["main"]["temp_max"]
     low  = min(today_temps) if today_temps else current["main"]["temp_min"]
 
-    temp       = current["main"]["temp"]
-    feels_like = current["main"]["feels_like"]
-    wind_spd   = current["wind"]["speed"]
-    wind_dir   = wind_cardinal(current["wind"].get("deg", 0))
-    conditions = current["weather"][0]["description"].capitalize()
+    weather_data    = current["weather"][0]
+    condition_id    = weather_data["id"]
+    conditions      = weather_data["description"].capitalize()
 
-    summary = (
-        f"{conditions}. {temp:.0f}°F (feels like {feels_like:.0f}°F). "
-        f"Wind {wind_dir} at {wind_spd:.0f} mph. "
-        f"High {high:.0f}°F / Low {low:.0f}°F."
-    )
-
-    lines = ["WEATHER — Bedford, IN", summary]
-
-    alerts = current.get("alerts", [])
-    for alert in alerts:
-        lines.append(f"ALERT: {alert['event']} — {alert['description'][:150]}")
-
-    return "\n".join(lines)
+    return {
+        "temp":         current["main"]["temp"],
+        "feels_like":   current["main"]["feels_like"],
+        "conditions":   conditions,
+        "condition_id": condition_id,
+        "wind_spd":     current["wind"]["speed"],
+        "wind_dir":     wind_cardinal(current["wind"].get("deg", 0)),
+        "high":         high,
+        "low":          low,
+        "alerts":       current.get("alerts", []),
+    }
 
 
 # ── Section 2: Calendar ───────────────────────────────────────────────────────
 def fetch_calendar():
+    """Returns a sorted list of event dicts: {time_str, label, summary}."""
     creds   = get_credentials()
     service = build("calendar", "v3", credentials=creds)
 
@@ -103,7 +123,7 @@ def fetch_calendar():
         (FAMILY_CALENDAR_ID, "Family"),
     ]
 
-    events = []
+    raw_events = []
     for cal_id, label in calendars:
         result = service.events().list(
             calendarId=cal_id,
@@ -114,27 +134,25 @@ def fetch_calendar():
         ).execute()
         for e in result.get("items", []):
             start = e["start"].get("dateTime", e["start"].get("date", ""))
-            events.append((start, label, e.get("summary", "(No title)")))
+            raw_events.append((start, label, e.get("summary", "(No title)")))
 
-    lines = ["CALENDAR"]
-    if not events:
-        lines.append("No events today.")
-        return "\n".join(lines)
+    raw_events.sort(key=lambda x: x[0])
 
-    events.sort(key=lambda x: x[0])
-    for start, label, summary in events:
+    events = []
+    for start, label, summary in raw_events:
         if "T" in start:
             dt       = datetime.datetime.fromisoformat(start).astimezone(EASTERN)
             time_str = dt.strftime("%-I:%M %p")
         else:
             time_str = "All day"
-        lines.append(f"  {time_str}  [{label}] {summary}")
+        events.append({"time_str": time_str, "label": label, "summary": summary})
 
-    return "\n".join(lines)
+    return events
 
 
 # ── Section 3: Tasks ──────────────────────────────────────────────────────────
 def fetch_tasks():
+    """Returns a dict with 'active' and 'waiting' lists of task strings."""
     headers = {
         "Authorization": f"token {GIST_TOKEN}",
         "Accept": "application/vnd.github.v3+json",
@@ -149,12 +167,11 @@ def fetch_tasks():
     files      = r.json().get("files", {})
     tasks_file = files.get("TASKS.md")
     if not tasks_file:
-        return "TASKS\nCould not locate TASKS.md in gist."
+        return {"active": [], "waiting": [], "error": "Could not locate TASKS.md in gist."}
 
     content = tasks_file.get("content", "")
     today   = today_eastern()
 
-    # Parse markdown sections (## Heading → list items)
     sections: dict[str, list[str]] = {}
     current = None
     for line in content.splitlines():
@@ -170,36 +187,27 @@ def fetch_tasks():
                 return sections[k]
         return []
 
-    lines = ["TASKS"]
+    raw_active  = section_items(["Active", "active", "TODO", "To Do"])
+    raw_waiting = section_items(["Waiting On", "Waiting", "waiting on", "waiting"])
 
-    # Active
-    active = section_items(["Active", "active", "TODO", "To Do"])
-    if active:
-        lines.append("Active:")
-        for item in active:
-            flag = ""
-            for d in re.findall(r"\d{4}-\d{2}-\d{2}", item):
-                if datetime.date.fromisoformat(d) <= today:
-                    flag = "  *** DUE/OVERDUE ***"
-                    break
-            lines.append(f"  {item}{flag}")
-    else:
-        lines.append("  No active tasks.")
+    # Strip leading "- " and flag overdue items
+    active = []
+    for item in raw_active:
+        text    = re.sub(r"^-\s*", "", item)
+        overdue = any(
+            datetime.date.fromisoformat(d) <= today
+            for d in re.findall(r"\d{4}-\d{2}-\d{2}", text)
+        )
+        active.append({"text": text, "overdue": overdue})
 
-    # Waiting On
-    waiting = section_items(["Waiting On", "Waiting", "waiting on", "waiting"])
-    if waiting:
-        lines.append("Waiting On:")
-        for item in waiting:
-            lines.append(f"  {item}")
-    else:
-        lines.append("  Nothing pending.")
+    waiting = [re.sub(r"^-\s*", "", item) for item in raw_waiting]
 
-    return "\n".join(lines)
+    return {"active": active, "waiting": waiting}
 
 
 # ── Section 4: Email highlights ───────────────────────────────────────────────
 def fetch_email_highlights():
+    """Returns a list of dicts: {sender, subject, snippet}."""
     creds   = get_credentials()
     service = build("gmail", "v1", credentials=creds)
 
@@ -208,10 +216,7 @@ def fetch_email_highlights():
     ).execute()
     messages = result.get("messages", [])
 
-    if not messages:
-        return "EMAIL HIGHLIGHTS\nInbox is quiet."
-
-    lines = ["EMAIL HIGHLIGHTS"]
+    emails = []
     for msg in messages[:15]:
         detail  = service.users().messages().get(
             userId="me",
@@ -224,26 +229,316 @@ def fetch_email_highlights():
         subject = hdrs.get("Subject", "(No subject)")
         snippet = detail.get("snippet", "")
 
-        # Clean up sender: strip email address, keep display name
         if "<" in sender:
             sender = sender.split("<")[0].strip().strip('"')
 
-        lines.append(f"  {sender} — {subject}")
-        if snippet:
-            lines.append(f"    {snippet[:120]}")
+        emails.append({"sender": sender, "subject": subject, "snippet": snippet[:120]})
 
-    return "\n".join(lines)
+    return emails
 
 
-# ── Section 5: Send email ─────────────────────────────────────────────────────
-def send_email(subject, body):
+# ── Renderers ─────────────────────────────────────────────────────────────────
+def render_plain_text(weather, calendar, tasks, emails):
+    sections = []
+
+    # Weather
+    w = weather
+    lines = [
+        "WEATHER — Bedford, IN",
+        (f"{w['conditions']}. {w['temp']:.0f}°F (feels like {w['feels_like']:.0f}°F). "
+         f"Wind {w['wind_dir']} at {w['wind_spd']:.0f} mph. "
+         f"High {w['high']:.0f}°F / Low {w['low']:.0f}°F."),
+    ]
+    for alert in w["alerts"]:
+        lines.append(f"ALERT: {alert['event']} — {alert['description'][:150]}")
+    sections.append("\n".join(lines))
+
+    # Calendar
+    lines = ["CALENDAR"]
+    if not calendar:
+        lines.append("No events today.")
+    else:
+        for ev in calendar:
+            lines.append(f"  {ev['time_str']}  [{ev['label']}] {ev['summary']}")
+    sections.append("\n".join(lines))
+
+    # Tasks
+    lines = ["TASKS"]
+    if tasks.get("error"):
+        lines.append(f"  {tasks['error']}")
+    else:
+        if tasks["active"]:
+            lines.append("Active:")
+            for item in tasks["active"]:
+                flag = "  *** DUE/OVERDUE ***" if item["overdue"] else ""
+                lines.append(f"  - {item['text']}{flag}")
+        else:
+            lines.append("  No active tasks.")
+        if tasks["waiting"]:
+            lines.append("Waiting On:")
+            for item in tasks["waiting"]:
+                lines.append(f"  - {item}")
+        else:
+            lines.append("  Nothing pending.")
+    sections.append("\n".join(lines))
+
+    # Emails
+    lines = ["EMAIL HIGHLIGHTS"]
+    if not emails:
+        lines.append("Inbox is quiet.")
+    else:
+        for em in emails:
+            lines.append(f"  {em['sender']} — {em['subject']}")
+            if em["snippet"]:
+                lines.append(f"    {em['snippet']}")
+    sections.append("\n".join(lines))
+
+    return "\n\n".join(sections)
+
+
+def render_html(weather, calendar, tasks, emails, now):
+    date_str = now.strftime("%A, %B %-d, %Y")
+    w        = weather
+    emoji    = weather_emoji(w["condition_id"])
+
+    # ── Weather alert bar ─────────────────────────────────────────────────────
+    alert_html = ""
+    if w["alerts"]:
+        event_text = esc(w["alerts"][0].get("event", "Weather Alert"))
+        alert_html = f"""
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;">
+          <tr>
+            <td style="background-color:#2d1f1f; border-left:3px solid #ef5350; border-radius:6px; padding:10px 14px; font-size:13px; color:#ef9a9a;">
+              &#9888;&#65039; {event_text}
+            </td>
+          </tr>
+        </table>"""
+
+    # ── Calendar rows ─────────────────────────────────────────────────────────
+    if not calendar:
+        cal_rows = '<div style="font-size:14px; color:#8a8aad; font-style:italic;">No events scheduled today.</div>'
+    else:
+        rows = []
+        for i, ev in enumerate(calendar):
+            is_last   = (i == len(calendar) - 1)
+            border    = "" if is_last else "border-bottom:1px solid #2a2a4a;"
+            if ev["label"] == "Family":
+                badge_bg    = "#2a3a3a"
+                badge_color = "#ffb74d"
+            else:
+                badge_bg    = "#2a3a5c"
+                badge_color = "#81c784"
+            rows.append(f"""
+          <tr>
+            <td style="padding:8px 0; {border}">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td width="90" style="font-size:13px; font-weight:600; color:#81c784; vertical-align:top;">{esc(ev['time_str'])}</td>
+                  <td style="vertical-align:top;">
+                    <div style="font-size:14px; color:#ffffff; font-weight:500;">{esc(ev['summary'])}</div>
+                    <div style="font-size:12px; color:#8a8aad; padding-top:2px;">
+                      <span style="background-color:{badge_bg}; border-radius:4px; padding:2px 8px; font-size:11px; color:{badge_color};">{esc(ev['label'])}</span>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>""")
+        cal_rows = f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{"".join(rows)}\n        </table>'
+
+    # ── Task rows ─────────────────────────────────────────────────────────────
+    if tasks.get("error"):
+        active_html  = f'<div style="font-size:14px; color:#8a8aad; font-style:italic;">{esc(tasks["error"])}</div>'
+        waiting_html = ""
+    else:
+        if tasks["active"]:
+            task_items = "".join(
+                f'<tr><td style="padding:6px 0; font-size:14px; color:#e0e0e0;">'
+                f'<span style="color:#ffb74d; margin-right:6px;">&#9679;</span>'
+                f'{esc(item["text"])}'
+                f'{"<span style=\\"color:#ef5350; font-weight:600;\\" > — OVERDUE</span>" if item["overdue"] else ""}'
+                f'</td></tr>'
+                for item in tasks["active"]
+            )
+            active_html = f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding-bottom:14px;">{task_items}\n        </table>'
+        else:
+            active_html = '<div style="font-size:14px; color:#8a8aad; font-style:italic; padding-bottom:14px;">No active tasks.</div>'
+
+        if tasks["waiting"]:
+            wait_items = "".join(
+                f'<tr><td style="padding:6px 0; font-size:14px; color:#e0e0e0;">'
+                f'<span style="color:#8a8aad; margin-right:6px;">&#9679;</span>{esc(item)}</td></tr>'
+                for item in tasks["waiting"]
+            )
+            waiting_html = f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{wait_items}\n        </table>'
+        else:
+            waiting_html = '<div style="font-size:14px; color:#8a8aad; font-style:italic;">Nothing pending.</div>'
+
+    # ── Email rows ────────────────────────────────────────────────────────────
+    if not emails:
+        email_rows = '<div style="font-size:14px; color:#8a8aad; font-style:italic;">Inbox is quiet.</div>'
+    else:
+        rows = []
+        for i, em in enumerate(emails):
+            is_last = (i == len(emails) - 1)
+            border  = "" if is_last else "border-bottom:1px solid #2a2a4a;"
+            rows.append(f"""
+          <tr>
+            <td style="padding:10px 0; {border}">
+              <div style="font-size:14px; color:#ffffff; font-weight:500;">{esc(em['sender'])}</div>
+              <div style="font-size:13px; color:#ce93d8; padding-top:3px;">{esc(em['subject'])}</div>
+              {"" if not em['snippet'] else f'<div style="font-size:12px; color:#8a8aad; padding-top:3px;">{esc(em["snippet"])}</div>'}
+            </td>
+          </tr>""")
+        email_rows = f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{"".join(rows)}\n        </table>'
+
+    # ── Assemble full HTML ────────────────────────────────────────────────────
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Morning Briefing</title>
+</head>
+<body style="margin:0; padding:0; background-color:#1a1a2e; font-family:'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color:#e0e0e0;">
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#1a1a2e; padding:20px 0;">
+<tr><td align="center">
+
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px; width:100%;">
+
+  <!-- Header -->
+  <tr><td style="padding:24px 24px 16px 24px; text-align:center;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td style="font-size:28px; font-weight:700; color:#ffffff; letter-spacing:0.5px;">
+          &#9728;&#65039; Morning Briefing
+        </td>
+      </tr>
+      <tr>
+        <td style="font-size:14px; color:#8a8aad; padding-top:6px;">
+          {esc(date_str)} &nbsp;&bull;&nbsp; Bedford, IN
+        </td>
+      </tr>
+    </table>
+  </td></tr>
+
+  <!-- Divider -->
+  <tr><td style="padding:0 24px;">
+    <div style="height:1px; background:linear-gradient(to right, transparent, #3a3a5c, transparent);"></div>
+  </td></tr>
+
+  <!-- ============ WEATHER CARD ============ -->
+  <tr><td style="padding:16px 24px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#16213e; border-radius:12px; border:1px solid #2a2a4a;">
+      <tr><td style="padding:20px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td style="font-size:16px; font-weight:700; color:#4fc3f7; padding-bottom:12px;">
+              &#127326;&#65039; Weather
+            </td>
+          </tr>
+        </table>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding-bottom:12px;">
+          <tr>
+            <td width="50%" style="vertical-align:top;">
+              <div style="font-size:36px; font-weight:700; color:#ffffff;">{w['temp']:.0f}&#176;F</div>
+              <div style="font-size:13px; color:#8a8aad;">Feels like {w['feels_like']:.0f}&#176;F</div>
+            </td>
+            <td width="50%" style="vertical-align:top; text-align:right;">
+              <div style="font-size:15px; color:#e0e0e0;">{emoji} {esc(w['conditions'])}</div>
+              <div style="font-size:13px; color:#8a8aad; padding-top:4px;">&#127788;&#65039; Wind: {w['wind_spd']:.0f} mph {esc(w['wind_dir'])}</div>
+              <div style="font-size:13px; color:#8a8aad; padding-top:2px;">High {w['high']:.0f}&#176; &nbsp;/&nbsp; Low {w['low']:.0f}&#176;</div>
+            </td>
+          </tr>
+        </table>
+        {alert_html}
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <!-- ============ CALENDAR CARD ============ -->
+  <tr><td style="padding:8px 24px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#16213e; border-radius:12px; border:1px solid #2a2a4a;">
+      <tr><td style="padding:20px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td style="font-size:16px; font-weight:700; color:#81c784; padding-bottom:12px;">
+              &#128197; Calendar
+            </td>
+          </tr>
+        </table>
+        {cal_rows}
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <!-- ============ TASKS CARD ============ -->
+  <tr><td style="padding:8px 24px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#16213e; border-radius:12px; border:1px solid #2a2a4a;">
+      <tr><td style="padding:20px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td style="font-size:16px; font-weight:700; color:#ffb74d; padding-bottom:12px;">
+              &#9745;&#65039; Tasks
+            </td>
+          </tr>
+        </table>
+        <div style="font-size:12px; font-weight:600; color:#8a8aad; text-transform:uppercase; letter-spacing:1px; padding-bottom:8px;">Active</div>
+        {active_html}
+        <div style="font-size:12px; font-weight:600; color:#8a8aad; text-transform:uppercase; letter-spacing:1px; padding-bottom:8px;">Waiting On</div>
+        {waiting_html}
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <!-- ============ EMAIL HIGHLIGHTS CARD ============ -->
+  <tr><td style="padding:8px 24px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#16213e; border-radius:12px; border:1px solid #2a2a4a;">
+      <tr><td style="padding:20px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td style="font-size:16px; font-weight:700; color:#ce93d8; padding-bottom:12px;">
+              &#128233; Email Highlights
+            </td>
+          </tr>
+        </table>
+        {email_rows}
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <!-- Footer -->
+  <tr><td style="padding:20px 24px 8px 24px;">
+    <div style="height:1px; background:linear-gradient(to right, transparent, #3a3a5c, transparent);"></div>
+  </td></tr>
+  <tr><td style="padding:8px 24px 24px 24px; text-align:center;">
+    <div style="font-size:12px; color:#5a5a7a;">
+      Generated by DailyBriefing &nbsp;&bull;&nbsp; GitHub Actions &nbsp;&bull;&nbsp; <span style="color:#8a8aad;">Have a great day, Corey.</span>
+    </div>
+  </td></tr>
+
+</table>
+
+</td></tr>
+</table>
+
+</body>
+</html>"""
+
+
+# ── Send ──────────────────────────────────────────────────────────────────────
+def send_email(subject, html_body, plain_body):
     creds   = get_credentials()
     service = build("gmail", "v1", credentials=creds)
 
-    msg             = MIMEText(body)
-    msg["to"]       = GMAIL_ADDRESS
-    msg["from"]     = GMAIL_ADDRESS
-    msg["subject"]  = subject
+    msg            = MIMEMultipart("alternative")
+    msg["to"]      = GMAIL_ADDRESS
+    msg["from"]    = GMAIL_ADDRESS
+    msg["subject"] = subject
+
+    msg.attach(MIMEText(plain_body, "plain"))
+    msg.attach(MIMEText(html_body,  "html"))
 
     raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
     service.users().messages().send(userId="me", body={"raw": raw}).execute()
@@ -265,15 +560,16 @@ def main():
     tasks = fetch_tasks()
 
     print("Fetching email highlights...")
-    email_highlights = fetch_email_highlights()
+    emails = fetch_email_highlights()
 
-    body = "\n\n".join([weather, calendar, tasks, email_highlights])
+    plain = render_plain_text(weather, calendar, tasks, emails)
+    html  = render_html(weather, calendar, tasks, emails, now)
 
     print("\n" + "=" * 60)
-    print(body)
+    print(plain)
     print("=" * 60 + "\n")
 
-    send_email(subject, body)
+    send_email(subject, html, plain)
 
 
 if __name__ == "__main__":
