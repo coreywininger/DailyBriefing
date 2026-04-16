@@ -536,7 +536,12 @@ def send_email(subject, html_body, plain_body):
     msg["from"]    = GMAIL_ADDRESS
     msg["subject"] = subject
 
-    raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
+    raw_bytes = msg.as_bytes()
+    print("=== MIME DEBUG ===")
+    print(raw_bytes[:600].decode("utf-8", errors="replace"))
+    print("=== END MIME DEBUG ===")
+
+    raw = base64.urlsafe_b64encode(raw_bytes).decode()
     service.users().messages().send(userId="me", body={"raw": raw}).execute()
     print(f"Sent: {subject}")
 
