@@ -5,7 +5,7 @@ import base64
 import datetime
 import os
 import re
-from email.message import EmailMessage
+from email.mime.text import MIMEText
 from html import escape as esc
 
 import pytz
@@ -531,12 +531,10 @@ def send_email(subject, html_body, plain_body):
     creds   = get_credentials()
     service = build("gmail", "v1", credentials=creds)
 
-    msg            = EmailMessage()
+    msg            = MIMEText(html_body, "html", "utf-8")
     msg["to"]      = GMAIL_ADDRESS
     msg["from"]    = GMAIL_ADDRESS
     msg["subject"] = subject
-    msg.set_content(plain_body)
-    msg.add_alternative(html_body, subtype="html")
 
     raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
     service.users().messages().send(userId="me", body={"raw": raw}).execute()
