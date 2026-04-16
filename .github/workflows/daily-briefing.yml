@@ -1,0 +1,53 @@
+name: Daily Morning Briefing
+
+on:
+  schedule:
+    - cron: '0 11 * * 1-5'   # 7 AM EDT (DST, Mar–Nov)
+    - cron: '0 12 * * 1-5'   # 7 AM EST (standard, Nov–Mar)
+  workflow_dispatch:
+
+jobs:
+  send-briefing:
+    runs-on: ubuntu-latest
+
+    steps:
+      # Gate: for scheduled runs, only proceed if it's currently 7 AM Eastern.
+      # Both cron triggers fire daily; exactly one will match the current hour.
+      # workflow_dispatch always proceeds regardless of time.
+      - name: Time gate
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> $GITHUB_OUTPUT
+          else
+            HOUR=$(TZ="America/Indiana/Indianapolis" date +%-H)
+            echo "Current Eastern hour: $HOUR"
+            [ "$HOUR" = "7" ] && echo "run=true" >> $GITHUB_OUTPUT || echo "run=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Checkout
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        if: steps.gate.outputs.run == 'true'
+        run: pip install -r requirements.txt
+
+      - name: Run briefing
+        if: steps.gate.outputs.run == 'true'
+        env:
+          GOOGLE_CLIENT_ID:        ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET:    ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN:    ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          OPENWEATHERMAP_API_KEY:  ${{ secrets.OPENWEATHERMAP_API_KEY }}
+          GMAIL_ADDRESS:           ${{ secrets.GMAIL_ADDRESS }}
+          FAMILY_CALENDAR_ID:      ${{ secrets.FAMILY_CALENDAR_ID }}
+          GIST_ID:                 ${{ secrets.GIST_ID }}
+          GIST_TOKEN:              ${{ secrets.GIST_TOKEN }}
+        run: python briefing.py
