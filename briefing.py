@@ -351,14 +351,17 @@ def render_html(weather, calendar, tasks, emails, now):
         waiting_html = ""
     else:
         if tasks["active"]:
-            task_items = "".join(
-                f'<tr><td style="padding:6px 0; font-size:14px; color:#e0e0e0;">'
-                f'<span style="color:#ffb74d; margin-right:6px;">&#9679;</span>'
-                f'{esc(item["text"])}'
-                f'{"<span style=\\"color:#ef5350; font-weight:600;\\" > — OVERDUE</span>" if item["overdue"] else ""}'
-                f'</td></tr>'
-                for item in tasks["active"]
-            )
+            overdue_span = '<span style="color:#ef5350; font-weight:600;"> — OVERDUE</span>'
+            task_rows = []
+            for item in tasks["active"]:
+                flag = overdue_span if item["overdue"] else ""
+                task_rows.append(
+                    f'<tr><td style="padding:6px 0; font-size:14px; color:#e0e0e0;">'
+                    f'<span style="color:#ffb74d; margin-right:6px;">&#9679;</span>'
+                    f'{esc(item["text"])}{flag}'
+                    f'</td></tr>'
+                )
+            task_items = "".join(task_rows)
             active_html = f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding-bottom:14px;">{task_items}\n        </table>'
         else:
             active_html = '<div style="font-size:14px; color:#8a8aad; font-style:italic; padding-bottom:14px;">No active tasks.</div>'
@@ -536,12 +539,10 @@ def send_email(subject, html_body, plain_body):
     msg["from"]    = GMAIL_ADDRESS
     msg["subject"] = subject
 
-    raw_bytes = msg.as_bytes()
-    print("=== MIME DEBUG ===")
-    print(raw_bytes[:600].decode("utf-8", errors="replace"))
-    print("=== END MIME DEBUG ===")
+    print(f"[DEBUG] Content-Type: {msg.get_content_type()}")
+    print(f"[DEBUG] html_body[:100]: {html_body[:100]!r}")
 
-    raw = base64.urlsafe_b64encode(raw_bytes).decode()
+    raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
     service.users().messages().send(userId="me", body={"raw": raw}).execute()
     print(f"Sent: {subject}")
 
