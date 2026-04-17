@@ -231,6 +231,14 @@ def fetch_email_highlights():
         ).execute()
         read_messages = read_result.get("messages", [])
 
+    today = today_eastern()
+
+    def format_email_date(internal_date_ms):
+        dt = datetime.datetime.fromtimestamp(int(internal_date_ms) / 1000, tz=EASTERN)
+        if dt.date() == today:
+            return dt.strftime("%-I:%M %p")
+        return dt.strftime("%b %-d")
+
     def get_detail(msg, unread):
         detail  = service.users().messages().get(
             userId="me",
@@ -242,9 +250,10 @@ def fetch_email_highlights():
         sender  = hdrs.get("From", "Unknown")
         subject = hdrs.get("Subject", "(No subject)")
         snippet = detail.get("snippet", "")
+        date_str = format_email_date(detail.get("internalDate", 0))
         if "<" in sender:
             sender = sender.split("<")[0].strip().strip('"')
-        return {"sender": sender, "subject": subject, "snippet": snippet[:120], "unread": unread}
+        return {"sender": sender, "subject": subject, "snippet": snippet[:120], "unread": unread, "date_str": date_str}
 
     emails = [get_detail(m, True)  for m in unread_messages]
     emails += [get_detail(m, False) for m in read_messages]
@@ -304,7 +313,7 @@ def render_plain_text(weather, calendar, tasks, emails):
     else:
         for em in emails:
             tag = "" if em["unread"] else "  [read]"
-            lines.append(f"  {em['sender']} — {em['subject']}{tag}")
+            lines.append(f"  {em['sender']} — {em['subject']}  {em['date_str']}{tag}")
             if em["snippet"]:
                 lines.append(f"    {em['snippet']}")
     sections.append("\n".join(lines))
@@ -407,7 +416,12 @@ def render_html(weather, calendar, tasks, emails, now):
             rows.append(f"""
           <tr>
             <td style="padding:10px 0; {border}">
-              <div style="font-size:14px; color:{sender_color}; font-weight:500;">{unread_dot}{esc(em['sender'])}</div>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="font-size:14px; color:{sender_color}; font-weight:500;">{unread_dot}{esc(em['sender'])}</td>
+                  <td align="right" style="font-size:12px; color:#5a5a7a; white-space:nowrap; padding-left:8px;">{esc(em['date_str'])}</td>
+                </tr>
+              </table>
               <div style="font-size:13px; color:{subject_color}; padding-top:3px; padding-left:14px;">{esc(em['subject'])}</div>
               {"" if not em['snippet'] else f'<div style="font-size:12px; color:#8a8aad; padding-top:3px; padding-left:14px;">{esc(em["snippet"])}</div>'}
             </td>
