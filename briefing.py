@@ -207,17 +207,31 @@ def fetch_tasks():
 
 # ── Section 4: Email highlights ───────────────────────────────────────────────
 def fetch_email_highlights():
-    """Returns a list of dicts: {sender, subject, snippet}."""
+    """Returns a list of dicts: {sender, subject, snippet, unread}.
+
+    Logic:
+    - Fetch up to 20 unread Primary emails from the last 7 days.
+    - If unread count < 10, backfill with most recent read Primary emails
+      until total reaches 10.
+    - Unread emails always appear first.
+    """
     creds   = get_credentials()
     service = build("gmail", "v1", credentials=creds)
 
-    result   = service.users().messages().list(
-        userId="me", q="is:unread newer_than:1d category:primary", maxResults=20
+    unread_result = service.users().messages().list(
+        userId="me", q="is:unread newer_than:7d category:primary", maxResults=20
     ).execute()
-    messages = result.get("messages", [])
+    unread_messages = unread_result.get("messages", [])
 
-    emails = []
-    for msg in messages[:15]:
+    read_messages = []
+    if len(unread_messages) < 10:
+        needed = 10 - len(unread_messages)
+        read_result = service.users().messages().list(
+            userId="me", q="is:read category:primary", maxResults=needed
+        ).execute()
+        read_messages = read_result.get("messages", [])
+
+    def get_detail(msg, unread):
         detail  = service.users().messages().get(
             userId="me",
             id=msg["id"],
@@ -228,11 +242,12 @@ def fetch_email_highlights():
         sender  = hdrs.get("From", "Unknown")
         subject = hdrs.get("Subject", "(No subject)")
         snippet = detail.get("snippet", "")
-
         if "<" in sender:
             sender = sender.split("<")[0].strip().strip('"')
+        return {"sender": sender, "subject": subject, "snippet": snippet[:120], "unread": unread}
 
-        emails.append({"sender": sender, "subject": subject, "snippet": snippet[:120]})
+    emails = [get_detail(m, True)  for m in unread_messages]
+    emails += [get_detail(m, False) for m in read_messages]
 
     return emails
 
@@ -288,7 +303,8 @@ def render_plain_text(weather, calendar, tasks, emails):
         lines.append("Inbox is quiet.")
     else:
         for em in emails:
-            lines.append(f"  {em['sender']} — {em['subject']}")
+            tag = "" if em["unread"] else "  [read]"
+            lines.append(f"  {em['sender']} — {em['subject']}{tag}")
             if em["snippet"]:
                 lines.append(f"    {em['snippet']}")
     sections.append("\n".join(lines))
@@ -383,14 +399,17 @@ def render_html(weather, calendar, tasks, emails, now):
     else:
         rows = []
         for i, em in enumerate(emails):
-            is_last = (i == len(emails) - 1)
-            border  = "" if is_last else "border-bottom:1px solid #2a2a4a;"
+            is_last     = (i == len(emails) - 1)
+            border      = "" if is_last else "border-bottom:1px solid #2a2a4a;"
+            sender_color = "#ffffff" if em["unread"] else "#8a8aad"
+            subject_color = "#ce93d8" if em["unread"] else "#6a6a8d"
+            unread_dot  = '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#4fc3f7;margin-right:7px;vertical-align:middle;"></span>' if em["unread"] else '<span style="display:inline-block;width:7px;height:7px;margin-right:7px;"></span>'
             rows.append(f"""
           <tr>
             <td style="padding:10px 0; {border}">
-              <div style="font-size:14px; color:#ffffff; font-weight:500;">{esc(em['sender'])}</div>
-              <div style="font-size:13px; color:#ce93d8; padding-top:3px;">{esc(em['subject'])}</div>
-              {"" if not em['snippet'] else f'<div style="font-size:12px; color:#8a8aad; padding-top:3px;">{esc(em["snippet"])}</div>'}
+              <div style="font-size:14px; color:{sender_color}; font-weight:500;">{unread_dot}{esc(em['sender'])}</div>
+              <div style="font-size:13px; color:{subject_color}; padding-top:3px; padding-left:14px;">{esc(em['subject'])}</div>
+              {"" if not em['snippet'] else f'<div style="font-size:12px; color:#8a8aad; padding-top:3px; padding-left:14px;">{esc(em["snippet"])}</div>'}
             </td>
           </tr>""")
         email_rows = f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{"".join(rows)}\n        </table>'
