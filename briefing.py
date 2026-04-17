@@ -406,13 +406,14 @@ def render_html(weather, calendar, tasks, emails, now):
     if not emails:
         email_rows = '<div style="font-size:14px; color:#8a8aad; font-style:italic;">Inbox is quiet.</div>'
     else:
-        def email_row(em, is_last):
-            border        = "" if is_last else "border-bottom:1px solid #2a2a4a;"
-            sender_color  = "#ffffff" if em["unread"] else "#8a8aad"
+        rows = []
+        for i, em in enumerate(emails):
+            is_last     = (i == len(emails) - 1)
+            border      = "" if is_last else "border-bottom:1px solid #2a2a4a;"
+            sender_color = "#ffffff" if em["unread"] else "#8a8aad"
             subject_color = "#ce93d8" if em["unread"] else "#6a6a8d"
-            unread_dot    = '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#4fc3f7;margin-right:7px;vertical-align:middle;"></span>' if em["unread"] else '<span style="display:inline-block;width:7px;height:7px;margin-right:7px;"></span>'
-            snippet_html  = "" if not em["snippet"] else f'<div style="font-size:12px; color:#8a8aad; padding-top:3px; padding-left:14px;">{esc(em["snippet"])}</div>'
-            return f"""
+            unread_dot  = '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#4fc3f7;margin-right:7px;vertical-align:middle;"></span>' if em["unread"] else '<span style="display:inline-block;width:7px;height:7px;margin-right:7px;"></span>'
+            rows.append(f"""
           <tr>
             <td style="padding:10px 0; {border}">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -422,43 +423,10 @@ def render_html(weather, calendar, tasks, emails, now):
                 </tr>
               </table>
               <div style="font-size:13px; color:{subject_color}; padding-top:3px; padding-left:14px;">{esc(em['subject'])}</div>
-              {snippet_html}
+              {"" if not em['snippet'] else f'<div style="font-size:12px; color:#8a8aad; padding-top:3px; padding-left:14px;">{esc(em["snippet"])}</div>'}
             </td>
-          </tr>"""
-
-        unread_emails = [e for e in emails if e["unread"]]
-        read_emails   = [e for e in emails if not e["unread"]]
-
-        # Build unread rows
-        unread_rows = "".join(
-            email_row(em, is_last=(i == len(unread_emails) - 1 and not read_emails))
-            for i, em in enumerate(unread_emails)
-        )
-
-        # Build read rows wrapped in <details> if any exist
-        read_section = ""
-        if read_emails:
-            read_rows = "".join(
-                email_row(em, is_last=(i == len(read_emails) - 1))
-                for i, em in enumerate(read_emails)
-            )
-            count      = len(read_emails)
-            label      = f"Show {count} read email{'s' if count != 1 else ''}"
-            read_section = f"""
-          <tr>
-            <td style="padding-top:4px;">
-              <details>
-                <summary style="cursor:pointer; font-size:12px; color:#5a5a7a; padding:6px 0; list-style:none; outline:none;">
-                  &#9654; {label}
-                </summary>
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:4px;">
-                  {read_rows}
-                </table>
-              </details>
-            </td>
-          </tr>"""
-
-        email_rows = f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{unread_rows}{read_section}\n        </table>'
+          </tr>""")
+        email_rows = f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{"".join(rows)}\n        </table>'
 
     # ── Assemble full HTML ────────────────────────────────────────────────────
     return f"""<!DOCTYPE html>
