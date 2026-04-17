@@ -585,7 +585,7 @@ def render_html(weather, calendar, tasks, emails, now, greeting=""):
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           <tr>
             <td style="font-size:16px; font-weight:700; color:#4fc3f7; padding-bottom:12px;">
-              &#127326;&#65039; Weather
+              <a href="https://www.google.com/search?q=weather+Bedford+IN" style="color:#4fc3f7; text-decoration:none;">&#127326;&#65039; Weather</a>
             </td>
           </tr>
         </table>
@@ -615,7 +615,7 @@ def render_html(weather, calendar, tasks, emails, now, greeting=""):
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           <tr>
             <td style="font-size:16px; font-weight:700; color:#81c784; padding-bottom:12px;">
-              &#128197; Calendar
+              <a href="https://calendar.google.com" style="color:#81c784; text-decoration:none;">&#128197; Calendar</a>
             </td>
           </tr>
         </table>
@@ -631,7 +631,7 @@ def render_html(weather, calendar, tasks, emails, now, greeting=""):
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           <tr>
             <td style="font-size:16px; font-weight:700; color:#ffb74d; padding-bottom:12px;">
-              &#9745;&#65039; Tasks
+              <a href="https://gist.github.com/coreywininger/b56c4ab87c01a9b0724078f43a52d7dd" style="color:#ffb74d; text-decoration:none;">&#9745;&#65039; Tasks</a>
             </td>
           </tr>
         </table>
@@ -650,7 +650,7 @@ def render_html(weather, calendar, tasks, emails, now, greeting=""):
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           <tr>
             <td style="font-size:16px; font-weight:700; color:#ce93d8; padding-bottom:12px;">
-              &#128233; Email Highlights
+              <a href="https://mail.google.com" style="color:#ce93d8; text-decoration:none;">&#128233; Email Highlights</a>
             </td>
           </tr>
         </table>
