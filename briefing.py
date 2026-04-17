@@ -58,6 +58,47 @@ def today_eastern():
     return datetime.datetime.now(EASTERN).date()
 
 
+def weather_description(w):
+    """Returns a short plain-English summary of the day's conditions."""
+    cid   = w["condition_id"]
+    high  = w["high"]
+    low   = w["low"]
+    spd   = w["wind_spd"]
+    dirn  = w["wind_dir"]
+
+    if cid < 300:
+        sky = "Thunderstorms are expected today"
+    elif cid < 400:
+        sky = "Light drizzle is in the forecast"
+    elif cid < 500:
+        sky = "Rain showers expected throughout the day"
+    elif cid < 600:
+        sky = "Rainy conditions expected today"
+    elif cid < 700:
+        sky = "Snow is in the forecast today"
+    elif cid < 800:
+        sky = "Foggy or hazy conditions expected"
+    elif cid == 800:
+        sky = "Clear skies all day"
+    elif cid == 801:
+        sky = "Mostly sunny with a few clouds"
+    elif cid <= 803:
+        sky = "Partly cloudy skies expected"
+    else:
+        sky = "Overcast skies throughout the day"
+
+    temp_range = f"temperatures ranging from {low:.0f}° to {high:.0f}°F"
+
+    if spd >= 20:
+        wind_note = f" and gusty winds out of the {dirn} at {spd:.0f} mph"
+    elif spd >= 10:
+        wind_note = f" with a {spd:.0f} mph {dirn} breeze"
+    else:
+        wind_note = ""
+
+    return f"{sky}, with {temp_range}{wind_note}."
+
+
 def weather_emoji(condition_id):
     if condition_id < 300:
         return "⛈️"
@@ -343,6 +384,7 @@ def render_plain_text(weather, calendar, tasks, emails, greeting=""):
         (f"{w['conditions']}. {w['temp']:.0f}°F (feels like {w['feels_like']:.0f}°F). "
          f"Wind {w['wind_dir']} at {w['wind_spd']:.0f} mph. "
          f"High {w['high']:.0f}°F / Low {w['low']:.0f}°F."),
+        weather_description(w),
     ]
     for alert in w["alerts"]:
         lines.append(f"ALERT: {alert['event']} — {alert['description'][:150]}")
@@ -560,6 +602,7 @@ def render_html(weather, calendar, tasks, emails, now, greeting=""):
             </td>
           </tr>
         </table>
+        <div style="font-size:13px; color:#a0a0c0; padding-top:10px; border-top:1px solid #2a2a4a;">{esc(weather_description(w))}</div>
         {alert_html}
       </td></tr>
     </table>
