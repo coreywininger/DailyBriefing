@@ -212,7 +212,7 @@ def fetch_email_highlights():
     service = build("gmail", "v1", credentials=creds)
 
     result   = service.users().messages().list(
-        userId="me", q="is:unread newer_than:1d", maxResults=20
+        userId="me", q="is:unread newer_than:1d category:primary", maxResults=20
     ).execute()
     messages = result.get("messages", [])
 
