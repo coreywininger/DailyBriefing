@@ -50,4 +50,5 @@ jobs:
           FAMILY_CALENDAR_ID:      ${{ secrets.FAMILY_CALENDAR_ID }}
           GIST_ID:                 ${{ secrets.GIST_ID }}
           GIST_TOKEN:              ${{ secrets.GIST_TOKEN }}
+          ANTHROPIC_API_KEY:       ${{ secrets.ANTHROPIC_API_KEY }}
         run: python briefing.py

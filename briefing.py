@@ -14,6 +14,12 @@ import requests
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 
+try:
+    import anthropic as _anthropic
+    _ANTHROPIC_AVAILABLE = True
+except ImportError:
+    _ANTHROPIC_AVAILABLE = False
+
 # ── Timezone ─────────────────────────────────────────────────────────────────
 EASTERN = pytz.timezone("America/Indiana/Indianapolis")
 
@@ -261,9 +267,74 @@ def fetch_email_highlights():
     return emails
 
 
+# ── Greeting ─────────────────────────────────────────────────────────────────
+def _greeting_fallback(weather, now):
+    """Template-based greeting using day of week and weather conditions."""
+    day = now.strftime("%A")
+    cid = weather["condition_id"]
+    temp = weather["temp"]
+
+    day_openers = {
+        "Monday":    "Hope you're ready to kick off the week",
+        "Tuesday":   "Tuesday is yours",
+        "Wednesday": "Halfway through the week",
+        "Thursday":  "Almost to the weekend",
+        "Friday":    "Happy Friday — enjoy it",
+    }
+
+    if cid == 800:
+        weather_note = f"Clear skies and {temp:.0f}°F out there — looks like a good one."
+    elif 801 <= cid <= 803:
+        weather_note = f"A few clouds but not bad at {temp:.0f}°F."
+    elif cid == 804:
+        weather_note = f"Overcast today at {temp:.0f}°F."
+    elif 500 <= cid < 600:
+        weather_note = f"Rainy day at {temp:.0f}°F — stay dry."
+    elif 200 <= cid < 300:
+        weather_note = f"Storms in the area today. Stay safe."
+    elif 600 <= cid < 700:
+        weather_note = f"Snow outside at {temp:.0f}°F — bundle up."
+    else:
+        weather_note = f"Sitting at {temp:.0f}°F this morning."
+
+    opener = day_openers.get(day, "Good morning")
+    return f"Good morning, Corey. {opener}. {weather_note}"
+
+
+def generate_greeting(weather, now):
+    """Returns a daily greeting. Tries Claude API first, falls back to template."""
+    api_key = os.environ.get("ANTHROPIC_API_KEY")
+
+    if _ANTHROPIC_AVAILABLE and api_key:
+        try:
+            client = _anthropic.Anthropic(api_key=api_key)
+            day       = now.strftime("%A")
+            month     = now.strftime("%B")
+            temp      = weather["temp"]
+            conditions = weather["conditions"]
+            prompt = (
+                f"Write a warm, casual, one-sentence morning greeting for a person named Corey. "
+                f"Today is {day} in {month}. The weather is {conditions}, {temp:.0f}°F. "
+                f"Be friendly and natural. Address him by name. No quotes, just the sentence."
+            )
+            message = client.messages.create(
+                model="claude-haiku-4-5-20251001",
+                max_tokens=80,
+                messages=[{"role": "user", "content": prompt}],
+            )
+            return message.content[0].text.strip()
+        except Exception as e:
+            print(f"[greeting] Claude API failed ({e}), using fallback.")
+
+    return _greeting_fallback(weather, now)
+
+
 # ── Renderers ─────────────────────────────────────────────────────────────────
-def render_plain_text(weather, calendar, tasks, emails):
+def render_plain_text(weather, calendar, tasks, emails, greeting=""):
     sections = []
+
+    if greeting:
+        sections.append(greeting)
 
     # Weather
     w = weather
@@ -321,7 +392,7 @@ def render_plain_text(weather, calendar, tasks, emails):
     return "\n\n".join(sections)
 
 
-def render_html(weather, calendar, tasks, emails, now):
+def render_html(weather, calendar, tasks, emails, now, greeting=""):
     date_str = now.strftime("%A, %B %-d, %Y")
     w        = weather
     emoji    = weather_emoji(w["condition_id"])
@@ -456,6 +527,7 @@ def render_html(weather, calendar, tasks, emails, now):
           {esc(date_str)} &nbsp;&bull;&nbsp; Bedford, IN
         </td>
       </tr>
+      {f'<tr><td style="font-size:15px; color:#c5c5e8; font-style:italic; padding-top:10px;">{esc(greeting)}</td></tr>' if greeting else ''}
     </table>
   </td></tr>
 
@@ -597,8 +669,12 @@ def main():
     print("Fetching email highlights...")
     emails = fetch_email_highlights()
 
-    plain = render_plain_text(weather, calendar, tasks, emails)
-    html  = render_html(weather, calendar, tasks, emails, now)
+    print("Generating greeting...")
+    greeting = generate_greeting(weather, now)
+    print(f"Greeting: {greeting}")
+
+    plain = render_plain_text(weather, calendar, tasks, emails, greeting)
+    html  = render_html(weather, calendar, tasks, emails, now, greeting)
 
     print("\n" + "=" * 60)
     print(plain)
