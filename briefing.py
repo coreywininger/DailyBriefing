@@ -5,6 +5,7 @@ import base64
 import datetime
 import os
 import re
+from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from html import escape as esc
 
@@ -534,13 +535,12 @@ def send_email(subject, html_body, plain_body):
     creds   = get_credentials()
     service = build("gmail", "v1", credentials=creds)
 
-    msg            = MIMEText(html_body, "html", "utf-8")
-    msg["to"]      = GMAIL_ADDRESS
-    msg["from"]    = GMAIL_ADDRESS
-    msg["subject"] = subject
-
-    print(f"[DEBUG] Content-Type: {msg.get_content_type()}")
-    print(f"[DEBUG] html_body[:100]: {html_body[:100]!r}")
+    msg             = MIMEMultipart("alternative")
+    msg["to"]       = GMAIL_ADDRESS
+    msg["from"]     = GMAIL_ADDRESS
+    msg["subject"]  = subject
+    msg.attach(MIMEText(plain_body, "plain", "utf-8"))
+    msg.attach(MIMEText(html_body,  "html",  "utf-8"))
 
     raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
     service.users().messages().send(userId="me", body={"raw": raw}).execute()
