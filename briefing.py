@@ -631,7 +631,7 @@ def render_html(weather, calendar, tasks, emails, now, greeting=""):
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           <tr>
             <td style="font-size:16px; font-weight:700; color:#ffb74d; padding-bottom:12px;">
-              <a href="https://gist.github.com/coreywininger/b56c4ab87c01a9b0724078f43a52d7dd" style="color:#ffb74d; text-decoration:none;">&#9745;&#65039; Tasks</a>
+              <a href="https://gist.github.com/coreywininger/{GIST_ID}" style="color:#ffb74d; text-decoration:none;">&#9745;&#65039; Tasks</a>
             </td>
           </tr>
         </table>
