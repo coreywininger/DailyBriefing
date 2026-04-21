@@ -1,35 +1,82 @@
 # DailyBriefing
 
-Automated weekday morning briefing delivered via HTML email at 7:00 AM Eastern.
+An automated morning briefing that emails me weather, calendar, tasks, and inbox highlights every weekday at 7 AM Eastern. Runs on GitHub Actions — no server, no local machine dependency.
 
-## What It Does
+> Full write-up: **[How I built DailyBriefing](https://coreymark.com/projects/dailybriefing/)** on coreymark.com.
 
-Aggregates five data sources into a single styled email:
+## What it does
 
-- **Weather** — Current conditions, temperature, wind, and alerts for Bedford, IN (OpenWeatherMap API)
-- **Calendar** — Personal and family events from Google Calendar
-- **Tasks** — Active and waiting items from TASKS.md (synced via GitHub Gist)
-- **Email Highlights** — Actionable unread messages from the last 24 hours (Gmail API)
+A single HTML email each weekday morning covering:
 
-## How It Works
+- Current weather + forecast (OpenWeatherMap, Bedford IN)
+- Personal + family Google Calendar events for the day
+- Active task list (pulled from a private GitHub Gist)
+- Unread Primary-inbox email highlights (Gmail API)
+- An AI-generated daily greeting (Claude Haiku; template fallback)
 
-A Python script runs on a GitHub Actions cron schedule. All credentials are stored as GitHub Secrets — no local machine dependency.
+## Architecture
 
 ```
-GitHub Actions (weekdays, 7 AM ET)
-  └── briefing.py
-        ├── OpenWeatherMap API → Weather
-        ├── Google Calendar API → Events
-        ├── GitHub Gist API → Tasks
-        ├── Gmail API (read) → Email scan
-        └── Gmail API (send) → HTML briefing email
+GitHub Actions (weekday cron, 7 AM ET)
+        |
+        └── daily_briefing.py
+                ├── OpenWeatherMap API  → weather
+                ├── Google Calendar API → events (personal + family)
+                ├── GitHub Gist API     → TASKS.md
+                ├── Gmail API (read)    → unread Primary emails
+                ├── Anthropic API       → daily greeting
+                └── Gmail API (send)    → HTML email to me
 ```
+
+No database, no server, no container. One Python script, one cron workflow, all secrets in GitHub Actions.
+
+## Tech stack
+
+| Component | Tech |
+|---|---|
+| Orchestration | GitHub Actions |
+| Language | Python 3.11+ |
+| Weather | OpenWeatherMap |
+| Calendar + Email | Google Calendar API, Gmail API (OAuth2) |
+| Tasks | GitHub Gist |
+| Greeting | Anthropic API (Claude Haiku) |
+
+## Required GitHub Secrets
+
+Set these under `Settings → Secrets and variables → Actions`:
+
+| Secret | Purpose |
+|---|---|
+| `GOOGLE_CLIENT_ID` | OAuth2 client ID |
+| `GOOGLE_CLIENT_SECRET` | OAuth2 client secret |
+| `GOOGLE_REFRESH_TOKEN` | Long-lived refresh token |
+| `OPENWEATHERMAP_API_KEY` | Weather API key |
+| `GMAIL_ADDRESS` | Recipient address |
+| `FAMILY_CALENDAR_ID` | Shared calendar ID (optional) |
+| `GIST_ID` | Private Gist containing TASKS.md |
+| `GIST_TOKEN` | PAT with `gist` scope |
+| `ANTHROPIC_API_KEY` | Claude API key (optional — falls back to template greeting) |
 
 ## Setup
 
-See the full technical documentation in the MiniGuru workspace:
-`reference/dailybriefing-documentation.md`
+The [full walkthrough on coreymark.com](https://coreymark.com/projects/dailybriefing/) covers Google Cloud project setup, OAuth2 refresh-token generation, and the cron/DST caveats. High-level steps:
 
-## Built With
+1. Fork or clone this repo.
+2. Create a Google Cloud project, enable the Calendar and Gmail APIs, configure an OAuth2 client (Desktop app), and generate a refresh token locally.
+3. Grab an OpenWeatherMap API key, create a private Gist for your TASKS.md, create a GitHub PAT with `gist` scope, and (optional) get an Anthropic API key.
+4. Add all the above as GitHub Secrets in this repo.
+5. Enable the workflow under the Actions tab. It'll run Mon-Fri at 7 AM ET going forward; trigger it manually once with `workflow_dispatch` to verify.
 
-Python, GitHub Actions, Google OAuth2, OpenWeatherMap API, Gmail API, Google Calendar API
+## Notes
+
+- Cron is UTC — 7 AM ET shifts by an hour with DST. See the blog post for the trade-off.
+- OAuth2 app is in Test mode; refresh tokens may be revoked after 6 months of inactivity.
+- Free tier only — GitHub Actions free minutes, OpenWeatherMap free tier, Google APIs free for personal use.
+
+## License
+
+MIT — see `LICENSE`.
+
+## Author
+
+Built by [Corey Wininger](https://coreymark.com). Sharing as a reference pattern; not accepting contributions.
