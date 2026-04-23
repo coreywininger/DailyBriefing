@@ -23,12 +23,29 @@ except ImportError:
 # ── Timezone ─────────────────────────────────────────────────────────────────
 EASTERN = pytz.timezone("America/Indiana/Indianapolis")
 
+# ── Demo mode ─────────────────────────────────────────────────────────────────
+DEMO = os.getenv("DAILYBRIEFING_DEMO") == "1"
+
+if DEMO:
+    from demo_data import (
+        DEMO_WEATHER,
+        DEMO_GREETING,
+        DEMO_CALENDAR_EVENTS,
+        DEMO_TASKS,
+        DEMO_EMAIL_HIGHLIGHTS,
+    )
+    # Referenced at render time by the Tasks-card header link (line 657).
+    # Fetch functions short-circuit before touching the real GIST_ID env var,
+    # but render_html runs under DEMO and needs a value here.
+    GIST_ID = "demo"
+
 # ── Environment ───────────────────────────────────────────────────────────────
-WEATHER_API_KEY    = os.environ["OPENWEATHERMAP_API_KEY"]
-GMAIL_ADDRESS      = os.environ["GMAIL_ADDRESS"]
-FAMILY_CALENDAR_ID = os.environ["FAMILY_CALENDAR_ID"]
-GIST_ID            = os.environ["GIST_ID"]
-GIST_TOKEN         = os.environ["GIST_TOKEN"]
+if not DEMO:
+    WEATHER_API_KEY    = os.environ["OPENWEATHERMAP_API_KEY"]
+    GMAIL_ADDRESS      = os.environ["GMAIL_ADDRESS"]
+    FAMILY_CALENDAR_ID = os.environ["FAMILY_CALENDAR_ID"]
+    GIST_ID            = os.environ["GIST_ID"]
+    GIST_TOKEN         = os.environ["GIST_TOKEN"]
 
 
 # ── Google credentials ────────────────────────────────────────────────────────
@@ -123,6 +140,8 @@ def weather_emoji(condition_id):
 # ── Section 1: Weather ────────────────────────────────────────────────────────
 def fetch_weather():
     """Returns structured weather data as a dict."""
+    if DEMO:
+        return DEMO_WEATHER
     base   = "https://api.openweathermap.org/data/2.5"
     params = {"q": "Bedford,IN,US", "units": "imperial", "appid": WEATHER_API_KEY}
 
@@ -158,6 +177,8 @@ def fetch_weather():
 # ── Section 2: Calendar ───────────────────────────────────────────────────────
 def fetch_calendar():
     """Returns a sorted list of event dicts: {time_str, label, summary}."""
+    if DEMO:
+        return DEMO_CALENDAR_EVENTS
     creds   = get_credentials()
     service = build("calendar", "v3", credentials=creds)
 
@@ -200,6 +221,8 @@ def fetch_calendar():
 # ── Section 3: Tasks ──────────────────────────────────────────────────────────
 def fetch_tasks():
     """Returns a dict with 'active' and 'waiting' lists of task strings."""
+    if DEMO:
+        return DEMO_TASKS
     headers = {
         "Authorization": f"token {GIST_TOKEN}",
         "Accept": "application/vnd.github.v3+json",
@@ -262,6 +285,8 @@ def fetch_email_highlights():
       until total reaches 10.
     - Unread emails always appear first.
     """
+    if DEMO:
+        return DEMO_EMAIL_HIGHLIGHTS
     creds   = get_credentials()
     service = build("gmail", "v1", credentials=creds)
 
@@ -344,6 +369,8 @@ def _greeting_fallback(weather, now):
 
 def generate_greeting(weather, now):
     """Returns a daily greeting. Tries Claude API first, falls back to template."""
+    if DEMO:
+        return DEMO_GREETING
     api_key = os.environ.get("ANTHROPIC_API_KEY")
 
     if _ANTHROPIC_AVAILABLE and api_key:
@@ -723,7 +750,14 @@ def main():
     print(plain)
     print("=" * 60 + "\n")
 
-    send_email(subject, html, plain)
+    if DEMO:
+        out_path = os.path.join("docs", "sample-briefing.html")
+        os.makedirs("docs", exist_ok=True)
+        with open(out_path, "w") as f:
+            f.write(html)
+        print(f"[DAILYBRIEFING_DEMO] Wrote {out_path} ({len(html)} bytes). No email sent.")
+    else:
+        send_email(subject, html, plain)
 
 
 if __name__ == "__main__":
