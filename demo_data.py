@@ -41,34 +41,3 @@ DEMO_TASKS = {
     ],
     "waiting": [],
 }
-
-DEMO_EMAIL_HIGHLIGHTS = [
-    {
-        "sender":   "GitHub Actions",
-        "subject":  "Workflow run succeeded: daily-briefing",
-        "snippet":  "Your scheduled workflow completed successfully at 7:00 AM ET.",
-        "unread":   True,
-        "date_str": "6:02 AM",
-    },
-    {
-        "sender":   "TLDR Newsletter",
-        "subject":  "TLDR — Today's top tech, science, and coding links",
-        "snippet":  "AI infrastructure costs, a new Kubernetes release, and a deep dive on CAP theorem.",
-        "unread":   True,
-        "date_str": "Apr 22",
-    },
-    {
-        "sender":   "Hashicorp",
-        "subject":  "Reminder: HashiConf 2026 early-bird pricing ends Friday",
-        "snippet":  "Save 30% on general-admission registration through April 25.",
-        "unread":   False,
-        "date_str": "Apr 22",
-    },
-    {
-        "sender":   "ACME Cloud",
-        "subject":  "Monthly usage summary — April 2026",
-        "snippet":  "Your April usage across compute, storage, and egress. Account in good standing.",
-        "unread":   False,
-        "date_str": "Apr 21",
-    },
-]
