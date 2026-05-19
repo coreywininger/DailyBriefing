@@ -42,13 +42,12 @@ jobs:
       - name: Run briefing
         if: steps.gate.outputs.run == 'true'
         env:
-          GOOGLE_CLIENT_ID:        ${{ secrets.GOOGLE_CLIENT_ID }}
-          GOOGLE_CLIENT_SECRET:    ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          GOOGLE_REFRESH_TOKEN:    ${{ secrets.GOOGLE_REFRESH_TOKEN }}
-          OPENWEATHERMAP_API_KEY:  ${{ secrets.OPENWEATHERMAP_API_KEY }}
-          GMAIL_ADDRESS:           ${{ secrets.GMAIL_ADDRESS }}
-          FAMILY_CALENDAR_ID:      ${{ secrets.FAMILY_CALENDAR_ID }}
-          GIST_ID:                 ${{ secrets.GIST_ID }}
-          GIST_TOKEN:              ${{ secrets.GIST_TOKEN }}
-          ANTHROPIC_API_KEY:       ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENWEATHERMAP_API_KEY:      ${{ secrets.OPENWEATHERMAP_API_KEY }}
+          GMAIL_ADDRESS:               ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD:          ${{ secrets.GMAIL_APP_PASSWORD }}
+          PERSONAL_CALENDAR_ICAL_URL:  ${{ secrets.PERSONAL_CALENDAR_ICAL_URL }}
+          FAMILY_CALENDAR_ICAL_URL:    ${{ secrets.FAMILY_CALENDAR_ICAL_URL }}
+          GIST_ID:                     ${{ secrets.GIST_ID }}
+          GIST_TOKEN:                  ${{ secrets.GIST_TOKEN }}
+          ANTHROPIC_API_KEY:           ${{ secrets.ANTHROPIC_API_KEY }}
         run: python briefing.py

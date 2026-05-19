@@ -1,5 +1,5 @@
-google-auth>=2.0.0
-google-api-python-client>=2.0.0
+icalendar>=5.0.0
+recurring-ical-events>=3.0.0
 requests>=2.28.0
 pytz>=2023.3
 anthropic>=0.25.0
