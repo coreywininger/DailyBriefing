@@ -50,7 +50,7 @@ if DEMO:
         DEMO_CALENDAR_EVENTS,
         DEMO_TASKS,
     )
-    GIST_ID = "demo"
+    TASKS_URL = "https://gist.github.com/coreywininger/demo"
 
 
 # ── Environment ───────────────────────────────────────────────────────────────
@@ -62,9 +62,10 @@ def load_env() -> dict[str, str]:
         "GMAIL_APP_PASSWORD",
         "PERSONAL_CALENDAR_ICAL_URL",
         "FAMILY_CALENDAR_ICAL_URL",
-        "GIST_ID",
-        "GIST_TOKEN",
     ]
+    # Tasks come from a private repo when TASKS_REPO_TOKEN is set, else from the Gist.
+    if not os.environ.get("TASKS_REPO_TOKEN"):
+        required += ["GIST_ID", "GIST_TOKEN"]
     env: dict[str, str] = {}
     missing: list[str] = []
     for key in required:
@@ -77,6 +78,9 @@ def load_env() -> dict[str, str]:
         log.error("Missing required environment variables: %s", ", ".join(missing))
         sys.exit(1)
     env["ANTHROPIC_API_KEY"] = os.environ.get("ANTHROPIC_API_KEY", "")
+    env["TASKS_REPO_TOKEN"] = os.environ.get("TASKS_REPO_TOKEN", "")
+    owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "")
+    env["TASKS_REPO"] = os.environ.get("TASKS_REPO", "") or f"{owner}/tasks"
     return env
 
 
@@ -225,28 +229,48 @@ def fetch_calendar(env: dict[str, str]) -> list[dict[str, str]]:
 
 
 # ── Section 3: Tasks ──────────────────────────────────────────────────────────
-def fetch_tasks(env: dict[str, str]) -> dict[str, Any]:
-    """Returns {active: [...], waiting: [...], error: str|None} from GitHub Gist."""
-    if DEMO:
-        return DEMO_TASKS
-    try:
-        headers = {
-            "Authorization": f"token {env['GIST_TOKEN']}",
-            "Accept":        "application/vnd.github.v3+json",
-        }
+def tasks_url(env: dict[str, str]) -> str:
+    """Link used by the Tasks heading in the email."""
+    if env.get("TASKS_REPO_TOKEN"):
+        return f"https://github.com/{env['TASKS_REPO']}/blob/main/TASKS.md"
+    return f"https://gist.github.com/{env['GIST_ID']}"
+
+
+def load_tasks_markdown(env: dict[str, str]) -> str | None:
+    """Returns the text of TASKS.md, or None if the Gist doesn't contain it."""
+    if env.get("TASKS_REPO_TOKEN"):
         r = requests.get(
-            f"https://api.github.com/gists/{env['GIST_ID']}",
-            headers=headers,
+            f"https://api.github.com/repos/{env['TASKS_REPO']}/contents/TASKS.md",
+            headers={
+                "Authorization": f"Bearer {env['TASKS_REPO_TOKEN']}",
+                "Accept":        "application/vnd.github.raw+json",
+            },
             timeout=10,
         )
         r.raise_for_status()
+        return r.content.decode("utf-8")
 
-        files      = r.json().get("files", {})
-        tasks_file = files.get("TASKS.md")
-        if not tasks_file:
+    r = requests.get(
+        f"https://api.github.com/gists/{env['GIST_ID']}",
+        headers={
+            "Authorization": f"token {env['GIST_TOKEN']}",
+            "Accept":        "application/vnd.github.v3+json",
+        },
+        timeout=10,
+    )
+    r.raise_for_status()
+    tasks_file = r.json().get("files", {}).get("TASKS.md")
+    return tasks_file.get("content", "") if tasks_file else None
+
+
+def fetch_tasks(env: dict[str, str]) -> dict[str, Any]:
+    """Returns {active: [...], waiting: [...], error: str|None} from TASKS.md."""
+    if DEMO:
+        return DEMO_TASKS
+    try:
+        content = load_tasks_markdown(env)
+        if content is None:
             return {"active": [], "waiting": [], "error": "TASKS.md not found in gist."}
-
-        content = tasks_file.get("content", "")
         today   = today_eastern()
 
         sections: dict[str, list[str]] = {}
@@ -398,7 +422,7 @@ def render_html(
     tasks: dict[str, Any],
     now: datetime.datetime,
     greeting: str,
-    gist_id: str,
+    tasks_link: str,
 ) -> str:
     date_str = now.strftime("%A, %B %-d, %Y")
 
@@ -575,7 +599,7 @@ def render_html(
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           <tr>
             <td style="font-size:16px; font-weight:700; color:#ffb74d; padding-bottom:12px;">
-              <a href="https://gist.github.com/coreywininger/{gist_id}" style="color:#ffb74d; text-decoration:none;">&#9745;&#65039; Tasks</a>
+              <a href="{tasks_link}" style="color:#ffb74d; text-decoration:none;">&#9745;&#65039; Tasks</a>
             </td>
           </tr>
         </table>
@@ -645,10 +669,10 @@ def main() -> None:
     greeting = generate_greeting(weather, now, env.get("ANTHROPIC_API_KEY", ""))
     log.info("Greeting: %s", greeting)
 
-    gist_id  = GIST_ID if DEMO else env["GIST_ID"]
+    link     = TASKS_URL if DEMO else tasks_url(env)
     subject  = f"Morning Briefing — {now.strftime('%A, %B %-d, %Y')}"
     plain    = render_plain_text(weather, calendar, tasks, greeting)
-    html     = render_html(weather, calendar, tasks, now, greeting, gist_id)
+    html     = render_html(weather, calendar, tasks, now, greeting, link)
 
     if DEMO:
         import pathlib

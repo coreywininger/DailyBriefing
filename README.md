@@ -72,6 +72,7 @@ Set these under `Settings → Secrets and variables → Actions`:
 | `GMAIL_APP_PASSWORD` | Gmail App Password (Google Account → Security → 2-Step Verification → App passwords) |
 | `PERSONAL_CALENDAR_ICAL_URL` | Google Calendar iCal secret URL for your personal calendar |
 | `FAMILY_CALENDAR_ICAL_URL` | Google Calendar iCal secret URL for your family/shared calendar |
+| `TASKS_REPO_TOKEN` | Optional. Fine-grained token with read-only Contents access to a private `<owner>/tasks` repo that holds `TASKS.md`. When set, it is used instead of the Gist |
 | `GIST_ID` | ID of the private Gist containing your TASKS.md |
 | `GIST_TOKEN` | GitHub PAT with `gist` scope (set to no-expiry) |
 | `ANTHROPIC_API_KEY` | Claude API key (optional — falls back to template greeting if absent) |

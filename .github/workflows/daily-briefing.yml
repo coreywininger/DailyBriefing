@@ -47,6 +47,7 @@ jobs:
           GMAIL_APP_PASSWORD:          ${{ secrets.GMAIL_APP_PASSWORD }}
           PERSONAL_CALENDAR_ICAL_URL:  ${{ secrets.PERSONAL_CALENDAR_ICAL_URL }}
           FAMILY_CALENDAR_ICAL_URL:    ${{ secrets.FAMILY_CALENDAR_ICAL_URL }}
+          TASKS_REPO_TOKEN:            ${{ secrets.TASKS_REPO_TOKEN }}
           GIST_ID:                     ${{ secrets.GIST_ID }}
           GIST_TOKEN:                  ${{ secrets.GIST_TOKEN }}
           ANTHROPIC_API_KEY:           ${{ secrets.ANTHROPIC_API_KEY }}
